@@ -6,14 +6,15 @@ This SDK allows you to integrate **outgoing VoIP call features** into your Andro
 
 ## Requirements & Compatibility
 
-| Specification | Supported / Recommended Version |
-|---|---|
-| **Minimum Android SDK (`minSdk`)** | API 24 (Android 7.0 Nougat) |
-| **Compile Android SDK (`compileSdk`)** | API 34+ (Compiled with API 36) |
-| **Kotlin Version** | 2.0.0+ (Tested with Kotlin 2.2.10) |
+| Specification | Supported / Recommended Version                     |
+|---|-----------------------------------------------------|
+| **Version SDK** | 1.0.2                                               |
+| **Minimum Android SDK (`minSdk`)** | API 24 (Android 7.0 Nougat)                         |
+| **Compile Android SDK (`compileSdk`)** | API 34+ (Compiled with API 36)                      |
+| **Kotlin Version** | 2.0.0+ (Tested with Kotlin 2.2.10)                  |
 | **Java Compatibility** | Java 11 (`JavaVersion.VERSION_11`) / JDK 11, 17, 21 |
-| **Jetpack Compose** | Compose BOM 2024.09.00+ |
-| **Version Call SDK** | 1.0.0 |
+| **Jetpack Compose** | Compose BOM 2024.09.00+                             |
+
 ---
 
 ## Installation
@@ -33,6 +34,7 @@ dependencyResolutionManagement {
     }
 }
 ```
+<div style="break-after: page;"></div>
 
 ### 2. Add Dependency
 
@@ -40,11 +42,11 @@ Add the dependency to your application module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.kharozim:lib-call:1.0.0")
+    implementation("com.github.NIU-Dev/sdk-call:1.0.2")
 }
 ```
 
-*(Note: Replace `1.0.0` with the desired release tag from GitHub/JitPack).*
+*(Note: Replace `1.0.2` with the desired release tag from GitHub/JitPack).*
 
 ---
 
@@ -58,12 +60,13 @@ Ensure the following permissions are present in your app's `AndroidManifest.xml`
 <uses-permission android:name="android.permission.INTERNET" />
 <uses-permission android:name="android.permission.RECORD_AUDIO" />
         
-<!--  optional if error sync gradle-->
+<!-- Optional if error sync gradle / maxSdkVersion conflict -->
 <uses-permission android:name="android.permission.WAKE_LOCK"
-tools:remove="android:maxSdkVersion" />
+    tools:remove="android:maxSdkVersion" />
 ```
 
 ---
+<div style="break-after: page;"></div>
 
 ### 2. ProGuard Configuration
 
@@ -107,9 +110,13 @@ If your app uses ProGuard / R8 minification, add the following rules to your `pr
     @retrofit2.http.* <methods>;
 }
 ```
-### 3. Gradle Configuration (Resolve Conflict)
-if error sync gradle, add this to `app/build.gradle.kts`:
 
+---
+<div style="break-after: page;"></div>
+
+### 3. Gradle Configuration (Resolve Conflict)
+
+If gradle file duplication error occurs during sync/build, add this packaging configuration to `app/build.gradle.kts`:
 
 ```kotlin
 android {
@@ -123,13 +130,14 @@ android {
   }
 }
 ```
-> **Note:**
-> sample error gradle : 
+
+> **Related gradle error example:**
 > *2 files found with path 'META-INF/versions/9/OSGI-INF/MANIFEST.MF' from inputs:*
 > - *com.squareup.okhttp3:logging-interceptor:5.4.0/logging-interceptor-5.4.0.jar*
 > - *org.jspecify:jspecify:1.0.0/jspecify-1.0.0.jar*
 
 ---
+<div style="break-after: page;"></div>
 
 ## Usage
 
@@ -178,6 +186,7 @@ CallSdk.makeCallSip(
     )
 )
 ```
+<div style="break-after: page;"></div>
 
 > **Note:**
 > - `destinationNumber`, `customer_id`, and `customer_name` are required parameters.
@@ -220,6 +229,7 @@ callLauncher.launch(callIntent)
 ```
 
 ---
+<div style="break-after: page;"></div>
 
 ## Observability & State Management
 
@@ -253,6 +263,7 @@ CallSdk.callState.collect { state ->
 ```
 
 ---
+<div style="break-after: page;"></div>
 
 ## Optional Metadata Configuration
 

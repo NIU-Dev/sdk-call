@@ -6,14 +6,14 @@ SDK ini memungkinkan Anda mengintegrasikan **fitur panggilan VoIP keluar (outgoi
 
 ## Persyaratan & Kompatibilitas
 
-| Spesifikasi | Versi yang Didukung / Direkomendasikan |
-|---|---|
-| **Minimum Android SDK (`minSdk`)** | API 24 (Android 7.0 Nougat) |
-| **Compile Android SDK (`compileSdk`)** | API 34+ (Dibuat dengan API 36) |
-| **Versi Kotlin** | 2.0.0+ (Diuji dengan Kotlin 2.2.10) |
+| Spesifikasi | Versi yang Didukung / Direkomendasikan              |
+|---|-----------------------------------------------------|
+| **Version SDK** | 1.0.2                                               |
+| **Minimum Android SDK (`minSdk`)** | API 24 (Android 7.0 Nougat)                         |
+| **Compile Android SDK (`compileSdk`)** | API 34+ (Dibuat dengan API 36)                      |
+| **Versi Kotlin** | 2.0.0+ (Diuji dengan Kotlin 2.2.10)                 |
 | **Kompatibilitas Java** | Java 11 (`JavaVersion.VERSION_11`) / JDK 11, 17, 21 |
-| **Jetpack Compose** | Compose BOM 2024.09.00+ |
-| **Version Call SDK** | 1.0.0 |
+| **Jetpack Compose** | Compose BOM 2024.09.00+                             |
 
 ---
 
@@ -34,6 +34,7 @@ dependencyResolutionManagement {
     }
 }
 ```
+<div style="break-after: page;"></div>
 
 ### 2. Tambahkan Dependensi
 
@@ -41,11 +42,11 @@ Tambahkan dependensi berikut ke dalam file `build.gradle.kts` modul aplikasi And
 
 ```kotlin
 dependencies {
-    implementation("com.github.kharozim:lib-call:1.0.0")
+    implementation("com.github.NIU-Dev/sdk-call:1.0.2")
 }
 ```
 
-*(Catatan: Ganti `1.0.0` dengan tag rilis yang sesuai dari GitHub/JitPack).*
+*(Catatan: Ganti `1.0.2` dengan tag rilis yang sesuai dari GitHub/JitPack).*
 
 ---
 
@@ -65,6 +66,7 @@ Pastikan izin-izin berikut telah ditambahkan ke dalam file `AndroidManifest.xml`
 ```
 
 ---
+<div style="break-after: page;"></div>
 
 ### 2. Konfigurasi ProGuard
 
@@ -110,6 +112,7 @@ Jika aplikasi Anda menggunakan minifikasi ProGuard / R8, tambahkan aturan beriku
 ```
 
 ---
+<div style="break-after: page;"></div>
 
 ### 3. Konfigurasi Gradle (Penyelesaian Konflik)
 
@@ -128,13 +131,13 @@ android {
 }
 ```
 
-> **Catatan:**
-> Contoh pesan error gradle terkait:
+> **Contoh pesan error gradle terkait:**
 > *2 files found with path 'META-INF/versions/9/OSGI-INF/MANIFEST.MF' from inputs:*
 > - *com.squareup.okhttp3:logging-interceptor:5.4.0/logging-interceptor-5.4.0.jar*
 > - *org.jspecify:jspecify:1.0.0/jspecify-1.0.0.jar*
 
 ---
+<div style="break-after: page;"></div>
 
 ## Penggunaan
 
@@ -183,6 +186,7 @@ CallSdk.makeCallSip(
     )
 )
 ```
+<div style="break-after: page;"></div>
 
 > **Catatan:**
 > - Parameter `destinationNumber`, `customer_id`, dan `customer_name` wajib diisi.
@@ -225,6 +229,7 @@ callLauncher.launch(callIntent)
 ```
 
 ---
+<div style="break-after: page;"></div>
 
 ## Pemantauan & Manajemen Status (State Management)
 
@@ -258,6 +263,7 @@ CallSdk.callState.collect { state ->
 ```
 
 ---
+<div style="break-after: page;"></div>
 
 ## Konfigurasi Metadata Opsional
 

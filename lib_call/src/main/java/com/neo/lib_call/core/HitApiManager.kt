@@ -1,5 +1,6 @@
 package com.neo.lib_call.core
 
+import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +94,11 @@ internal class CallApiException(
   val statusCode: Int? = null,
 ) : Exception(message)
 
+internal data class ErrorResponse(
+  val success: Boolean? = null,
+  val message: String? = null,
+)
+
 internal class CallApiRepository(private val service: CallApiService) {
   suspend fun requestCall(request: CallApiRequest): Result<CallResponse> {
     return withContext(Dispatchers.IO) {
@@ -102,9 +108,12 @@ internal class CallApiRepository(private val service: CallApiService) {
         val call = envelope?.data
 
         when {
-          !response.isSuccessful -> Result.failure(
-            CallApiException("Call API returned HTTP ${response.code()}", response.code())
-          )
+          !response.isSuccessful -> {
+            val errorResponse = response.errorBody()?.string()?.toErrorResponse()
+            Result.failure(
+              CallApiException(errorResponse?.message.orEmpty(), response.code())
+            )
+          }
 
           envelope?.success == false -> Result.failure(
             CallApiException("Call API rejected the request", response.code())
@@ -133,9 +142,12 @@ internal class CallApiRepository(private val service: CallApiService) {
         val data = envelope?.data
 
         when {
-          !response.isSuccessful -> Result.failure(
-            CallApiException("Call API returned HTTP ${response.code()}", response.code())
-          )
+          !response.isSuccessful -> {
+            val errorResponse = response.errorBody()?.string()?.toErrorResponse()
+            Result.failure(
+              CallApiException(errorResponse?.message.orEmpty(), response.code())
+            )
+          }
 
           envelope?.success == false -> Result.failure(
             CallApiException("Call API rejected the request", response.code())
@@ -218,4 +230,12 @@ internal object ApiClient {
       .create(CallApiService::class.java)
   }
 
+}
+
+private val gson: Gson = Gson()
+private fun String.toErrorResponse(): ErrorResponse {
+  return runCatching { gson.fromJson(this, ErrorResponse::class.java) }
+    .getOrNull()
+    ?.takeIf { !it.message.isNullOrBlank() }
+    ?: ErrorResponse(success = false, message = "Call Api Failed")
 }
