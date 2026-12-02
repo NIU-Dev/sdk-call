@@ -42,7 +42,7 @@ Tambahkan dependensi berikut ke dalam file `build.gradle.kts` modul aplikasi And
 
 ```kotlin
 dependencies {
-    implementation("com.github.NIU-Dev/sdk-call:1.0.2")
+    implementation("com.github.NIU-Dev:sdk-call:1.0.2")
 }
 ```
 

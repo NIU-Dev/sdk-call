@@ -53,4 +53,8 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   implementation(project(":lib_call"))
+  implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.0")
+  implementation("io.socket:socket.io-client:2.1.0") {
+    exclude(group = "org.json", module = "json")
+  }
 }

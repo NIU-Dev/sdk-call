@@ -4,8 +4,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
@@ -100,36 +99,45 @@ class MainActivity : ComponentActivity() {
       }
 
       MyApplicationTheme {
-        CallScreen()
+        Nav(onClose = { finish() })
       }
     }
   }
 }
 
 @Composable
-fun CallScreen() {
+fun CallScreen(
+  navBack: () -> Unit,
+  openNewPage: () -> Unit,
+) {
   val coroutineScope = rememberCoroutineScope()
   val registrationState by CallSdk.registrationState.collectAsState()
   var registrationError by remember { mutableStateOf<String?>(null) }
   var lastCallConnected by remember { mutableStateOf<Boolean?>(null) }
+  var lastCallData by remember { mutableStateOf<String?>(null) }
   val callLauncher =
     rememberLauncherForActivityResult(contract = ActivityResultContracts.StartActivityForResult()) {
       lastCallConnected = it.data?.extras?.getBoolean(CallSdk.IS_CALL_CONNECT) ?: false
+      lastCallData = it.data?.extras?.getString(CallSdk.CALL_DETAIL_RESULT)
     }
 
   val callState by CallSdk.callState.collectAsState()
+  BackHandler() { navBack() }
 
   Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
     val context = LocalContext.current
     var passwordVisible by remember { mutableStateOf(false) }
-    var destination by remember { mutableStateOf("94200105629") }
-    var name by remember { mutableStateOf("Call Center PT ABC") }
+//    var destination by remember { mutableStateOf("94200105629") } // no teleai
+    var destination by remember { mutableStateOf("085771518294") } // no riski
+//    var destination by remember { mutableStateOf("089634340159") } // no hendri
+    var destinationName by remember { mutableStateOf("Riski Ardian Saputra") }
 //    var image by remember { mutableStateOf("https://img.magnific.com/premium-vector/man-avatar-profile-picture-isolated-background-avatar-profile-picture-man_1293239-4841.jpg") }
     var image by remember { mutableStateOf("") }
-    var user by remember { mutableStateOf("extension") }
-    var pass by remember { mutableStateOf("extension-pass") }
-    var domain by remember { mutableStateOf("domain / server") }
-    var typeCall by remember { mutableStateOf("teleai") }
+    var user by remember { mutableStateOf("1012") }
+    var pass by remember { mutableStateOf("5678") }
+    var domain by remember { mutableStateOf("147.139.193.218:5551") } // staging
+//    var domain by remember { mutableStateOf("149.129.218.243:5551") } // production
+    var typeCall by remember { mutableStateOf("mcd-saas-companyId") }
     var callerName by remember { mutableStateOf("INDRA") }
 
     Box(
@@ -178,41 +186,41 @@ fun CallScreen() {
           title = "Caller account",
           subtitle = "Register once before starting a call",
         ) {
-//          AppTextField(
-//            value = user,
-//            onValueChange = { user = it },
-//            label = "Username",
-//            icon = Icons.Rounded.AccountCircle,
-//          )
-//          Spacer(Modifier.height(12.dp))
-//          AppTextField(
-//            value = pass,
-//            onValueChange = { pass = it },
-//            label = "Password",
-//            icon = Icons.Rounded.Lock,
-//            visualTransformation = if (passwordVisible) {
-//              VisualTransformation.None
-//            } else {
-//              PasswordVisualTransformation()
-//            },
-//            trailingIcon = {
-//              IconButton(onClick = { passwordVisible = !passwordVisible }) {
-//                Text(
-//                  text = if (passwordVisible) "Hide" else "Show",
-//                  style = MaterialTheme.typography.labelSmall,
-//                )
-//              }
-//            },
-//          )
-//          Spacer(Modifier.height(12.dp))
-//          AppTextField(
-//            value = domain,
-//            onValueChange = { domain = it },
-//            label = "Domain / server",
-//            icon = Icons.Rounded.AccountCircle,
-//          )
+          AppTextField(
+            value = user,
+            onValueChange = { user = it },
+            label = "Username",
+            icon = Icons.Rounded.AccountCircle,
+          )
+          Spacer(Modifier.height(12.dp))
+          AppTextField(
+            value = pass,
+            onValueChange = { pass = it },
+            label = "Password",
+            icon = Icons.Rounded.Lock,
+            visualTransformation = if (passwordVisible) {
+              VisualTransformation.None
+            } else {
+              PasswordVisualTransformation()
+            },
+            trailingIcon = {
+              IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                Text(
+                  text = if (passwordVisible) "Hide" else "Show",
+                  style = MaterialTheme.typography.labelSmall,
+                )
+              }
+            },
+          )
+          Spacer(Modifier.height(12.dp))
+          AppTextField(
+            value = domain,
+            onValueChange = { domain = it },
+            label = "Domain / server",
+            icon = Icons.Rounded.AccountCircle,
+          )
 
-//          Spacer(Modifier.height(12.dp))
+          Spacer(Modifier.height(12.dp))
           AppTextField(
             value = callerName,
             onValueChange = { callerName = it },
@@ -220,82 +228,82 @@ fun CallScreen() {
             icon = Icons.Rounded.AccountCircle,
           )
 
-//          registrationError?.let { error ->
-//            Spacer(Modifier.height(12.dp))
-//            Surface(
-//              color = MaterialTheme.colorScheme.errorContainer,
-//              shape = RoundedCornerShape(12.dp),
-//            ) {
-//              Text(
-//                text = error,
-//                color = MaterialTheme.colorScheme.onErrorContainer,
-//                style = MaterialTheme.typography.bodySmall,
-//                modifier = Modifier.padding(12.dp),
-//              )
-//            }
-//          }
+          registrationError?.let { error ->
+            Spacer(Modifier.height(12.dp))
+            Surface(
+              color = MaterialTheme.colorScheme.errorContainer,
+              shape = RoundedCornerShape(12.dp),
+            ) {
+              Text(
+                text = error,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(12.dp),
+              )
+            }
+          }
 
           Spacer(Modifier.height(16.dp))
-//          Button(
-//            enabled = registrationState !in listOf(
-//              RegisterState.Progress,
-//              RegisterState.Refreshing,
-//            ) && user.isNotBlank() && pass.isNotBlank() && domain.isNotBlank(),
-//            onClick = {
-//              registrationError = null
-//              coroutineScope.launch {
-//                CallSdk.register(
-//                  SipCredentials(
-//                    username = user,
-//                    password = pass,
-//                    domain = domain,
-//                  )
-//                ).onSuccess {
-//                  passwordVisible = false
-//                }.onFailure { error ->
-//                  registrationError = error.message ?: "Registration failed"
-//                }
-//              }
-//            },
-//            modifier = Modifier
-//              .fillMaxWidth()
-//              .height(52.dp),
-//            shape = RoundedCornerShape(14.dp),
-//          ) {
-//            if (registrationState in listOf(
-//                RegisterState.Progress,
-//                RegisterState.Refreshing,
-//              )
-//            ) {
-//              CircularProgressIndicator(
-//                modifier = Modifier.size(20.dp),
-//                strokeWidth = 2.dp,
-//                color = MaterialTheme.colorScheme.onPrimary,
-//              )
-//              Spacer(Modifier.width(10.dp))
-//              Text("Registering…")
-//            } else {
-//              Icon(Icons.Rounded.CheckCircle, contentDescription = null)
-//              Spacer(Modifier.width(10.dp))
-//              Text(if (registrationState == RegisterState.Ok) "Re-register" else "Register")
-//            }
-//          }
+          Button(
+            enabled = registrationState !in listOf(
+              RegisterState.Progress,
+              RegisterState.Refreshing,
+            ) && user.isNotBlank() && pass.isNotBlank() && domain.isNotBlank(),
+            onClick = {
+              registrationError = null
+              coroutineScope.launch {
+                CallSdk.register(
+                  SipCredentials(
+                    username = user,
+                    password = pass,
+                    domain = domain,
+                  )
+                ).onSuccess {
+                  passwordVisible = false
+                }.onFailure { error ->
+                  registrationError = error.message ?: "Registration failed"
+                }
+              }
+            },
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(52.dp),
+            shape = RoundedCornerShape(14.dp),
+          ) {
+            if (registrationState in listOf(
+                RegisterState.Progress,
+                RegisterState.Refreshing,
+              )
+            ) {
+              CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.onPrimary,
+              )
+              Spacer(Modifier.width(10.dp))
+              Text("Registering…")
+            } else {
+              Icon(Icons.Rounded.CheckCircle, contentDescription = null)
+              Spacer(Modifier.width(10.dp))
+              Text(if (registrationState == RegisterState.Ok) "Re-register" else "Register")
+            }
+          }
 
-//          if (registrationState == RegisterState.Ok) {
-//            TextButton(
-//              onClick = {
-//                registrationError = null
-//                coroutineScope.launch {
-//                  CallSdk.unregister().onFailure { error ->
-//                    registrationError = error.message ?: "Unregister failed"
-//                  }
-//                }
-//              },
-//              modifier = Modifier.align(Alignment.CenterHorizontally),
-//            ) {
-//              Text("Unregister account")
-//            }
-//          }
+          if (registrationState == RegisterState.Ok) {
+            TextButton(
+              onClick = {
+                registrationError = null
+                coroutineScope.launch {
+                  CallSdk.unregister().onFailure { error ->
+                    registrationError = error.message ?: "Unregister failed"
+                  }
+                }
+              },
+              modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) {
+              Text("Unregister account")
+            }
+          }
         }
 
         Spacer(Modifier.height(16.dp))
@@ -319,8 +327,8 @@ fun CallScreen() {
           )
           Spacer(Modifier.height(12.dp))
           AppTextField(
-            value = name,
-            onValueChange = { name = it },
+            value = destinationName,
+            onValueChange = { destinationName = it },
             label = "Display name",
             icon = Icons.Rounded.Person,
           )
@@ -343,12 +351,13 @@ fun CallScreen() {
             CallSdk.makeCallSip(
               destinationNumber = destination,
               contactImage = image,
-              destinationName = name,
+              destinationName = destinationName,
               metadata = mapOf(
                 "telephone_id" to "telID",
                 "customer_id" to "custID",
                 "customer_name" to callerName,
-                "type_call" to typeCall
+                "type_call" to typeCall,
+                "is_client" to "true"
               ),
             )
           }) {
@@ -357,13 +366,13 @@ fun CallScreen() {
 
 
         Button(
-          enabled = registrationState == RegisterState.Ok && destination.isNotBlank(),
+//          enabled = registrationState == RegisterState.Ok && destination.isNotBlank(),
           onClick = {
             val intent = CallSdk.makeCallIntent(
               context,
               destinationNumber = destination,
               contactImage = image,
-              destinationName = name,
+              destinationName = destinationName,
               metadata = mapOf(
                 "telephone_id" to "telID",
                 "customer_id" to "custID",
@@ -386,7 +395,24 @@ fun CallScreen() {
           Icon(Icons.Rounded.Call, contentDescription = null)
           Spacer(Modifier.width(10.dp))
           Text(
-            text = if (registrationState == RegisterState.Ok) "Start call" else "Register to call",
+//            text = if (registrationState == RegisterState.Ok) "Start call" else "Register to call",
+            text = "Start call",
+            fontWeight = FontWeight.SemiBold,
+          )
+        }
+
+        Button(
+          onClick = {
+            openNewPage()
+          },
+          shape = RoundedCornerShape(16.dp),
+          modifier = Modifier
+            .padding(top = 12.dp)
+            .fillMaxWidth()
+            .height(58.dp)
+        ) {
+          Text(
+            text = "New page",
             fontWeight = FontWeight.SemiBold,
           )
         }
@@ -394,6 +420,15 @@ fun CallScreen() {
         lastCallConnected?.let { connected ->
           Spacer(Modifier.height(14.dp))
           LastCallCard(connected)
+        }
+        lastCallData?.let {
+          Spacer(Modifier.height(14.dp))
+          Text(
+            text = it,
+            color = Color.Green,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+          )
         }
         Spacer(Modifier.height(24.dp))
       }
@@ -608,26 +643,28 @@ private fun LastCallCard(connected: Boolean) {
     shape = RoundedCornerShape(14.dp),
     modifier = Modifier.fillMaxWidth(),
   ) {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
-    ) {
-      Icon(
-        imageVector = if (connected) Icons.Rounded.CheckCircle else Icons.Rounded.Phone,
-        contentDescription = null,
-        tint = contentColor,
-      )
-      Spacer(Modifier.width(10.dp))
-      Text(
-        text = if (connected) {
-          "Last call was connected successfully"
-        } else {
-          "Last call ended before connecting"
-        },
-        color = contentColor,
-        style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.Medium,
-      )
+    Column {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
+      ) {
+        Icon(
+          imageVector = if (connected) Icons.Rounded.CheckCircle else Icons.Rounded.Phone,
+          contentDescription = null,
+          tint = contentColor,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+          text = if (connected) {
+            "Last call was connected successfully"
+          } else {
+            "Last call ended before connecting"
+          },
+          color = contentColor,
+          style = MaterialTheme.typography.bodyMedium,
+          fontWeight = FontWeight.Medium,
+        )
+      }
     }
   }
 }
@@ -636,6 +673,9 @@ private fun LastCallCard(connected: Boolean) {
 @Composable
 fun GreetingPreview() {
   MyApplicationTheme {
-    CallScreen()
+    CallScreen(
+      navBack = {},
+      openNewPage = {}
+    )
   }
 }
