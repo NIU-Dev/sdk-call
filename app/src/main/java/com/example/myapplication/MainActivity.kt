@@ -127,9 +127,7 @@ fun CallScreen(
   Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
     val context = LocalContext.current
     var passwordVisible by remember { mutableStateOf(false) }
-//    var destination by remember { mutableStateOf("94200105629") } // no teleai
-    var destination by remember { mutableStateOf("085771518294") } // no riski
-//    var destination by remember { mutableStateOf("089634340159") } // no hendri
+    var destination by remember { mutableStateOf("phonenumber") } // no ali
     var destinationName by remember { mutableStateOf("Riski Ardian Saputra") }
 //    var image by remember { mutableStateOf("https://img.magnific.com/premium-vector/man-avatar-profile-picture-isolated-background-avatar-profile-picture-man_1293239-4841.jpg") }
     var image by remember { mutableStateOf("") }
@@ -352,6 +350,7 @@ fun CallScreen(
               destinationNumber = destination,
               contactImage = image,
               destinationName = destinationName,
+              redactedPhone = true,
               metadata = mapOf(
                 "telephone_id" to "telID",
                 "customer_id" to "custID",
@@ -373,6 +372,7 @@ fun CallScreen(
               destinationNumber = destination,
               contactImage = image,
               destinationName = destinationName,
+              redactedPhone = true,
               metadata = mapOf(
                 "telephone_id" to "telID",
                 "customer_id" to "custID",
