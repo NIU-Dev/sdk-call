@@ -6,4 +6,5 @@ internal object IntentKeys {
   const val EXTRA_CONTACT_IMAGE = "com.neo.lib_call.extra.CONTACT_IMAGE"
   const val EXTRA_METADATA = "com.neo.lib_call.extra.METADATA"
   const val EXTRA_INCOMING_CALL = "com.neo.lib_call.extra.INCOMING_CALL"
+  const val EXTRA_REDACTED_PHONE = "com.neo.lib_call.extra.REDACTED_PHONE"
 }

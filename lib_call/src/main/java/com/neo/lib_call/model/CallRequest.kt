@@ -4,5 +4,6 @@ data class CallRequest(
   val destinationNumber: String,
   val destinationName: String?,
   val contactImage: String?,
+  val redactedPhone: Boolean,
   val metadata: Map<String, String>,
 )

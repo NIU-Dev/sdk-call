@@ -118,12 +118,17 @@ object CallSdk {
    * Creates an intent for a call using the SIP account previously registered through [register].
    *
    * The returned intent contains call data only and never contains SIP credentials.
+   *
+   * @param redactedPhone When `true`, masks the middle characters of [destinationNumber] on the
+   * call screen while still dialing the original number (e.g., `"081234567890"` becomes
+   * `"081******890"`). Defaults to `false`.
    */
   fun makeCallIntent(
     context: Context,
     destinationNumber: String,
     destinationName: String? = null,
     contactImage: String? = null,
+    redactedPhone: Boolean = false,
     metadata: Map<String, String> = emptyMap(),
   ): Intent {
 //    val request = createRegisteredCallRequest(
@@ -136,6 +141,7 @@ object CallSdk {
       destinationNumber = destinationNumber,
       destinationName = destinationName,
       contactImage = contactImage,
+      redactedPhone = redactedPhone,
       metadata = metadata,
     )
     return CallActivity.createIntent(context, request).withNewTaskFlagWhenNeeded(context)
@@ -145,11 +151,16 @@ object CallSdk {
    * Compatibility API that registers the supplied account asynchronously before starting a call.
    *
    * New integrations should call [register] explicitly and use the credential-free [makeCallSip].
+   *
+   * @param redactedPhone When `true`, masks the middle characters of [destinationNumber] on the
+   * call screen while still dialing the original number (e.g., `"081234567890"` becomes
+   * `"081******890"`). Defaults to `false`.
    */
   fun makeCallSip(
     destinationNumber: String,
     destinationName: String? = null,
     contactImage: String? = null,
+    redactedPhone: Boolean = false,
     metadata: Map<String, String> = emptyMap(),
   ) {
     checkInitialized()
@@ -194,6 +205,7 @@ object CallSdk {
             destinationNumber = destinationNumber,
             destinationName = destinationName,
             contactImage = contactImage,
+            redactedPhone = redactedPhone,
             metadata = metadata,
           )
         )
@@ -263,6 +275,7 @@ object CallSdk {
       destinationNumber = destinationNumber,
       destinationName = destinationName,
       contactImage = contactImage,
+      redactedPhone = false,
       metadata = metadata,
     )
   }

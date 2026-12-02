@@ -158,6 +158,7 @@ internal class CallActivity : ComponentActivity() {
         putExtra(IntentKeys.EXTRA_CONTACT_IMAGE, request.contactImage)
         putExtra(IntentKeys.EXTRA_METADATA, MetadataConverter.toHashMap(request.metadata))
         putExtra(IntentKeys.EXTRA_INCOMING_CALL, false)
+        putExtra(IntentKeys.EXTRA_REDACTED_PHONE, request.redactedPhone)
       }
     }
 
@@ -173,11 +174,14 @@ internal class CallActivity : ComponentActivity() {
           "Missing destination number for CallActivity."
         }
       val destinationName = intent.getStringExtra(IntentKeys.EXTRA_DESTINATION_NAME)
+      val contactImage = intent.getStringExtra(IntentKeys.EXTRA_CONTACT_IMAGE)
+      val redactedPhone = intent.getBooleanExtra(IntentKeys.EXTRA_REDACTED_PHONE, false)
 
       return CallRequest(
         destinationNumber = destinationNumber,
         destinationName = destinationName,
-        contactImage = intent.getStringExtra(IntentKeys.EXTRA_CONTACT_IMAGE),
+        contactImage = contactImage,
+        redactedPhone = redactedPhone,
         metadata = MetadataConverter.fromSerializable(
           serializableExtra(
             intent,
@@ -236,15 +240,6 @@ private fun Loading(message: String, onDismissRequest: () -> Unit) {
 }
 
 
-@Preview(showSystemUi = true)
-@Composable
-private fun PrevLoading() {
-  MaterialTheme() {
-    Loading("Loading..") { }
-  }
-
-}
-
 @Preview
 @Composable
 private fun Prev() {
@@ -259,7 +254,7 @@ private fun Prev() {
         metadata = mapOf(),
         callState = CallState.Connected,
         callStateMessage = "call end",
-        fatalError = "error",
+        fatalError = "",
         timeCall = "12:12"
       ),
       onMuteClick = {},

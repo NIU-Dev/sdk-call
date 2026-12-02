@@ -4,6 +4,7 @@ import android.util.Log
 
 internal object Logger {
   private const val TAG = "CallSdk"
+  @Volatile
   var isLoggerActive = true
 
   fun d(message: String) {

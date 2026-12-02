@@ -46,6 +46,7 @@ internal data class CallUiState(
   val timeCall: String = "",
   val callDetailResult: String = "",
   val releaseExtensionState: ReleaseExtensionState = ReleaseExtensionState.None,
+  val redactedPhone: Boolean = false
 )
 
 internal class CallViewModel(
@@ -65,6 +66,7 @@ internal class CallViewModel(
       destinationName = request.destinationName,
       contactImage = request.contactImage,
       metadata = request.metadata,
+      redactedPhone = request.redactedPhone
     )
   )
   val uiState: StateFlow<CallUiState> = _uiState.asStateFlow()
