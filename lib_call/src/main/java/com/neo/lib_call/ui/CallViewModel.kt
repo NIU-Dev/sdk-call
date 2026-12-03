@@ -3,25 +3,15 @@ package com.neo.lib_call.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.google.gson.Gson
-import com.google.gson.annotations.SerializedName
-import com.neo.lib_call.api.CallSdk
-import com.neo.lib_call.core.ApiClient
-import com.neo.lib_call.core.CallApiRepository
-import com.neo.lib_call.core.CallApiRequest
+import com.neo.lib_call.core.CallSessionController
 import com.neo.lib_call.core.CallSessionManager
 import com.neo.lib_call.core.CallWebSocket
+import com.neo.lib_call.core.ContextProvider
 import com.neo.lib_call.core.LinphoneManager
-import com.neo.lib_call.core.RegisterRequest
-import com.neo.lib_call.core.ReleaseRequest
-import com.neo.lib_call.core.TimerManager
-import com.neo.lib_call.core.WsRequest
-import com.neo.lib_call.core.WsResponse
 import com.neo.lib_call.model.CallRequest
 import com.neo.lib_call.model.CallState
 import com.neo.lib_call.model.RegisterState
 import com.neo.lib_call.model.ReleaseExtensionState
-import com.neo.lib_call.model.SipCredentials
 import com.neo.lib_call.model.SpeakerOut
 import com.neo.lib_call.util.Logger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,123 +36,43 @@ internal data class CallUiState(
   val timeCall: String = "",
   val callDetailResult: String = "",
   val releaseExtensionState: ReleaseExtensionState = ReleaseExtensionState.None,
-  val redactedPhone: Boolean = false
+  val redactedPhone: Boolean = false,
 )
 
 internal class CallViewModel(
   private val request: CallRequest,
-  private val repo: CallApiRepository,
-  private val timerManager: TimerManager,
   val isIncomingCall: Boolean = false,
 ) : ViewModel() {
-  //  private val registeredAccount = requireNotNull(LinphoneManager.activeSipAccountOrNull()) {
-//    "SIP account is not registered. Call CallSdk.register(...) first."
-//  }
-  private var registeredAccount: LinphoneManager.RegisteredSipAccount? = null
-
   private val _uiState = MutableStateFlow(
     CallUiState(
       destinationNumber = request.destinationNumber,
       destinationName = request.destinationName,
       contactImage = request.contactImage,
       metadata = request.metadata,
-      redactedPhone = request.redactedPhone
+      callState = CallSessionManager.callState.value,
+      callStateMessage = CallSessionManager.callStatusMessage.value,
+      registerState = CallSessionManager.registerState.value,
+      registerStateMessage = CallSessionManager.registerStatusMessage.value,
+      isMicMuted = CallSessionManager.audioState.value.isMicMuted,
+      speakerOutput = CallSessionManager.audioState.value.speakerOutput,
+      availableSpeakerOutputs = CallSessionManager.audioState.value.availableSpeakerOutputs,
+      fatalError = CallSessionManager.fatalError.value,
+      timeCall = CallSessionManager.timerManager.formattedTime.value,
+      callDetailResult = CallSessionManager.activeCallDetailResult.value,
+      releaseExtensionState = CallSessionManager.releaseExtensionState.value,
+      redactedPhone = request.redactedPhone,
     )
   )
   val uiState: StateFlow<CallUiState> = _uiState.asStateFlow()
-  private var callId: String? = null
 
-//  init {
-//    initWebSocket()
-//    observeCallSession()
-//    observeTimerSession()
-//  }
-
-  private fun initWebSocket() {
-    CallWebSocket.connectWebSocket(
-      url = "wss://api-dial.neokarya.co.id",
-      token = "",
-      onOpen = {
-        CallWebSocket.sendMessage(
-          Gson().toJson(
-            WsRequest(
-              type = "REGISTER_CALL",
-              username = registeredAccount?.username.orEmpty(),
-              domain = registeredAccount?.domain.orEmpty(),
-              agentExtention = registeredAccount?.username.orEmpty()
-            )
-          )
-        )
-      },
-      onMessage = {
-        try {
-          val response = Gson().fromJson(it, WsResponse::class.java)
-          response?.let { data ->
-            val matchesActiveCall = callId != null && data.callId == callId
-            if (matchesActiveCall &&
-              data.agentExtension == registeredAccount?.username &&
-              data.billsec == null
-            ) {
-              when (data.event) {
-                "RINGING" -> {
-                  if (data.purpose == "customer") {
-                    CallSessionManager.updateCallState(
-                      CallState.Ringing,
-                      "Ringing.."
-                    )
-                  }
-                }
-
-                "ANSWERED" -> {
-                  if (data.purpose == "customer") {
-                    CallSessionManager.updateCallState(
-                      CallState.Connected,
-                      CallState.Connected.name
-                    )
-                  }
-                }
-
-                "FAILED" -> {
-                  CallSessionManager.updateCallState(CallState.Ended, CallState.Ended.name)
-                }
-
-                "CALL_FAILED" -> {
-                  CallSessionManager.updateCallState(CallState.Failed, data.reason.orEmpty())
-                }
-
-                "NO_ANSWER" -> {
-                  CallSessionManager.updateCallState(CallState.Failed, data.reason.orEmpty())
-                }
-
-                "BUSY" -> {
-                  CallSessionManager.updateCallState(CallState.Ended, "Busy")
-                }
-              }
-            }
-
-            if (matchesActiveCall
-              && data.purpose == "agent"
-              && data.agentExtension == registeredAccount?.username
-              && data.billsec != null
-            ) {
-              _uiState.update { state -> state.copy(callDetailResult = it) }
-            }
-          }
-        } catch (exception: Exception) {
-          Logger.e("Unable to process call event", exception)
-        }
-      },
-      onFailure = {
-        CallSessionManager.updateCallState(CallState.Failed, "Failed connect socket")
-      },
-      onClosed = {}
-    )
+  init {
+    observeCallSession()
+    observeTimerSession()
   }
-
 
   private fun observeTimerSession() {
     viewModelScope.launch {
-      timerManager.formattedTime.collect { timeCall ->
+      CallSessionManager.timerManager.formattedTime.collect { timeCall ->
         _uiState.update { it.copy(timeCall = timeCall) }
       }
     }
@@ -172,33 +82,8 @@ internal class CallViewModel(
     viewModelScope.launch {
       CallSessionManager.callState.collect { state ->
         _uiState.update { current -> current.copy(callState = state) }
-        when (state) {
-          CallState.Connected -> timerManager.startTimer()
-          CallState.Ended -> timerManager.stopTimer()
-          CallState.Failed -> timerManager.stopTimer()
-          else -> Unit
-        }
       }
     }
-//    viewModelScope.launch {
-//      CallWebSocket.callState.collect { wsState ->
-//        val callSession = CallSessionManager.callState.value
-//        val isRingging = wsState == CallState.Ringing && callSession == CallState.Connected
-//        val isConnected = wsState == CallState.Connected && callSession == CallState.Connected
-//
-//        if (isRingging) {
-//          _uiState.update { current -> current.copy(callState = CallState.Connected) }
-//          return@collect
-//        }
-//
-//        if (isConnected) {
-//          _uiState.update { current -> current.copy(callState = CallState.Connected) }
-//          timerManager.startTimer()
-//          return@collect
-//        }
-//      }
-//    }
-
     viewModelScope.launch {
       CallSessionManager.callStatusMessage.collect { message ->
         _uiState.update { current -> current.copy(callStateMessage = message) }
@@ -225,145 +110,67 @@ internal class CallViewModel(
         }
       }
     }
-  }
-
-  private fun startCall() {
     viewModelScope.launch {
-      try {
-        CallSessionManager.isIncoming = false
-        Logger.d("Call flow started through hitCallApi; isIncoming=false")
-        CallSessionManager.updateCallState(CallState.Initializing, "Preparing call")
-        check(CallSessionManager.registerState.value == RegisterState.Ok) {
-          "SIP account is not registered. Call CallSdk.register(...) first."
-        }
-        CallSessionManager.updateCallState(CallState.Dialing, "Dialing")
-
-//        LinphoneManager.startOutgoingCall(request.destinationNumber, request.metadata["phone_id"])
-
-
-        val startCall = repo.requestCall(
-          CallApiRequest(
-            number = request.destinationNumber,
-            agenExtention = registeredAccount?.username.orEmpty(),
-            device = "mobile",
-            metadata = request.metadata
-          )
-        )
-        startCall.onFailure { throwable ->
-          throw throwable
-        }
-        startCall.onSuccess {
-          callId = it.callId
-        }
-      } catch (throwable: Throwable) {
-        Logger.e("Unable to start SIP call", throwable)
-        CallSessionManager.updateCallState(
-          CallState.Failed,
-          throwable.message ?: "Failed to start SIP call"
-        )
-        _uiState.update { current ->
-          current.copy(fatalError = throwable.message ?: "Failed to start SIP call")
-        }
+      CallSessionManager.activeCallDetailResult.collect { detailResult ->
+        _uiState.update { current -> current.copy(callDetailResult = detailResult) }
       }
     }
-  }
-
-  private suspend fun registerSip(): Boolean {
-    // loading
-    _uiState.update { it.copy(callState = CallState.Initializing) }
-    val request = RegisterRequest(
-      callerMobile = request.metadata["customer_id"] ?: "",
-      name = request.metadata["customer_name"] ?: "",
-    )
-    // get creadential extention
-    val result = repo.register(
-      request = request
-    )
-    if (result.isFailure) {
-      val throwable = result.exceptionOrNull()
-      _uiState.update {
-        it.copy(
-          callState = CallState.Failed,
-          fatalError = throwable?.message ?: "Failed register api"
-        )
+    viewModelScope.launch {
+      CallSessionManager.fatalError.collect { fatalError ->
+        _uiState.update { current -> current.copy(fatalError = fatalError) }
       }
-      return false
     }
-    val data = result.getOrNull()
-    try {
-      // register sip
-      val credential = SipCredentials(
-        username = data?.extension.orEmpty(),
-        password = data?.password.orEmpty(),
-        domain = data?.domain.orEmpty()
-      )
-      val registerSip = CallSdk.register(credentials = credential)
-      if (registerSip.isFailure) {
-        val throwable = registerSip.exceptionOrNull()
-        _uiState.update {
-          it.copy(
-            callState = CallState.Failed,
-            fatalError = throwable?.message ?: "Failed register api"
-          )
-        }
-        return false
+    viewModelScope.launch {
+      CallSessionManager.releaseExtensionState.collect { releaseState ->
+        _uiState.update { current -> current.copy(releaseExtensionState = releaseState) }
       }
-      return true
-    } catch (e: Exception) {
-      _uiState.update {
-        it.copy(
-          callState = CallState.Failed,
-          fatalError = e.message ?: "Failed register api"
-        )
-      }
-      return false
     }
   }
 
   fun beginCall() {
-    viewModelScope.launch {
-      if (isIncomingCall) return@launch
-      if (_uiState.value.callState == CallState.Initializing || _uiState.value.callState == CallState.Dialing) {
-        return@launch
-      }
-      val isRegistered = registerSip()
-      if (isRegistered) {
-        registeredAccount = LinphoneManager.activeSipAccountOrNull()
-        initWebSocket()
-        observeCallSession()
-        observeTimerSession()
-        startCall()
-      }
-    }
+    if (isIncomingCall) return
+    CallSessionController.beginOutgoingCall(ContextProvider.requireContext(), request)
   }
 
   fun answerIncomingCall() {
     if (!isIncomingCall) return
-    try {
-      LinphoneManager.answerIncomingCall()
-    } catch (throwable: Throwable) {
-      Logger.e("Unable to answer incoming call", throwable)
-      _uiState.update { current ->
-        current.copy(fatalError = throwable.message ?: "Failed to answer incoming call")
-      }
+    CallSessionController.answerIncomingCall(ContextProvider.requireContext(), request)
+  }
+
+  fun resumeActiveCallSession() {
+    val activeRequest = CallSessionManager.activeCallRequest.value ?: request
+    LinphoneManager.refreshAudioState()
+    _uiState.update { current ->
+      current.copy(
+        destinationNumber = activeRequest.destinationNumber,
+        destinationName = activeRequest.destinationName,
+        contactImage = activeRequest.contactImage,
+        metadata = activeRequest.metadata,
+        redactedPhone = activeRequest.redactedPhone,
+        callState = CallSessionManager.callState.value,
+        callStateMessage = CallSessionManager.callStatusMessage.value,
+        registerState = CallSessionManager.registerState.value,
+        registerStateMessage = CallSessionManager.registerStatusMessage.value,
+        timeCall = CallSessionManager.timerManager.formattedTime.value,
+        callDetailResult = CallSessionManager.activeCallDetailResult.value,
+        fatalError = CallSessionManager.fatalError.value,
+        releaseExtensionState = CallSessionManager.releaseExtensionState.value,
+      )
     }
   }
 
   fun setFatalError(message: String) {
-    CallSessionManager.updateCallState(CallState.Failed, message)
-    _uiState.update { current -> current.copy(fatalError = message) }
+    if (message.isBlank()) {
+      CallSessionManager.updateFatalError(null)
+    } else {
+      CallSessionManager.updateCallState(CallState.Failed, message)
+      CallSessionManager.updateFatalError(message)
+    }
+    _uiState.update { current -> current.copy(fatalError = message.ifBlank { null }) }
   }
 
   fun endCall() {
-    CallWebSocket.sendMessage(
-      Gson().toJson(
-        HangupWsRequest(
-          type = "HANGUP",
-          agentExtension = registeredAccount?.username.orEmpty(),
-        )
-      )
-    )
-    LinphoneManager.endCall()
+    CallSessionController.hangupActiveCall()
   }
 
   fun toggleMute() {
@@ -394,56 +201,34 @@ internal class CallViewModel(
   }
 
   override fun onCleared() {
+    super.onCleared()
+    if (CallSessionManager.hasOngoingCallSession()) {
+      Logger.d("Call page closed while call is active; preserving background session")
+      return
+    }
     CallSessionManager.isIncoming = true
     Logger.d("Call page closed; isIncoming=true")
-    super.onCleared()
     CallSessionManager.resetCallSession()
     CallWebSocket.closeWebSocketConnection()
   }
 
   fun releaseExtention() {
-    viewModelScope.launch {
-      _uiState.update { it.copy(releaseExtensionState = ReleaseExtensionState.Loading) }
-      val result = repo.release(
-        ReleaseRequest(
-          extension = registeredAccount?.username.orEmpty(),
-          callerMobile = request.metadata.getOrDefault("customer_id", ""),
-        )
-      )
-      if (result.isSuccess) {
-        CallSdk.unregister()
-        _uiState.update { it.copy(releaseExtensionState = ReleaseExtensionState.Success) }
-      }
-      if (result.isFailure) {
-        CallSdk.unregister()
-        _uiState.update { it.copy(releaseExtensionState = ReleaseExtensionState.Failed) }
-      }
-    }
+    CallSessionController.releaseExtensionAsync(request)
   }
 
   class Factory(
     private val request: CallRequest,
-    private val timerManager: TimerManager,
     private val isIncomingCall: Boolean = false,
   ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
       if (modelClass.isAssignableFrom(CallViewModel::class.java)) {
         return CallViewModel(
-          request,
-          timerManager = timerManager,
+          request = request,
           isIncomingCall = isIncomingCall,
-          repo = CallApiRepository(ApiClient.api)
         ) as T
       }
       throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }
   }
 }
-
-private data class HangupWsRequest(
-  @SerializedName("type")
-  val type: String,
-  @SerializedName("agentExtension")
-  val agentExtension: String,
-)

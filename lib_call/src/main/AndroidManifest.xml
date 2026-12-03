@@ -5,11 +5,19 @@
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
   <application android:usesCleartextTraffic="true">
     <activity
         android:name="com.neo.lib_call.ui.CallActivity"
-        android:exported="false" />
+        android:exported="false"
+        android:launchMode="singleTop" />
+    <service
+        android:name="com.neo.lib_call.core.NeoCallService"
+        android:exported="false"
+        android:foregroundServiceType="microphone"
+        android:stopWithTask="false" />
     <receiver
         android:name="com.neo.lib_call.core.IncomingCallActionReceiver"
         android:exported="false" />
