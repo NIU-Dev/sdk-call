@@ -54,6 +54,14 @@ internal class TimerManager {
   }
 
   /**
+   * Menghentikan timer dan mengosongkan teks durasi untuk sesi baru.
+   */
+  fun clearTimer() {
+    stopTimer()
+    _formattedTime.value = ""
+  }
+
+  /**
    * Mengonversi detik ke format mm:ss
    */
   private fun formatTime(seconds: Long): String {

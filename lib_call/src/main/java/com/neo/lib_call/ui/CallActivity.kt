@@ -35,48 +35,63 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.neo.lib_call.api.CallSdk
-import com.neo.lib_call.core.TimerManager
+import com.neo.lib_call.core.CallSessionManager
+import com.neo.lib_call.core.NeoCallService
 import com.neo.lib_call.model.CallRequest
 import com.neo.lib_call.model.CallState
 import com.neo.lib_call.model.ReleaseExtensionState
-import com.neo.lib_call.model.SpeakerOut
 import com.neo.lib_call.util.Colors
 import com.neo.lib_call.util.IntentKeys
+import com.neo.lib_call.util.Logger
 import com.neo.lib_call.util.MetadataConverter
 import java.io.Serializable
 
 internal class CallActivity : ComponentActivity() {
   private val viewModel: CallViewModel by viewModels {
     CallViewModel.Factory(
-      parseRequest(intent),
-      TimerManager(),
-      intent.getBooleanExtra(IntentKeys.EXTRA_INCOMING_CALL, false),
+      request = parseRequest(intent),
+      isIncomingCall = intent.getBooleanExtra(
+        IntentKeys.EXTRA_INCOMING_CALL,
+        CallSessionManager.isIncoming,
+      ),
     )
   }
 
-  private var callIsConnected = false
+  private var callIsConnected = CallSessionManager.wasCallConnected
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    CallSessionManager.isCallActivityAlive = true
+    if (!isResumingLaunch(intent)) {
+      CallSessionManager.updateReleaseExtensionState(ReleaseExtensionState.None)
+      CallSessionManager.updateFatalError(null)
+    }
+
     enableEdgeToEdge()
     setContent {
       val state by viewModel.uiState.collectAsStateWithLifecycle()
       val showLoading = state.callState == CallState.Initializing ||
         state.releaseExtensionState == ReleaseExtensionState.Loading
+      val isResuming = remember { isResumingLaunch(intent) }
       val permissions = remember { requiredPermissions() }
       val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
       ) { grantResults ->
-        val allGranted = permissions.all { grantResults[it] == true }
-        if (allGranted) {
-          if (viewModel.isIncomingCall) viewModel.answerIncomingCall() else viewModel.beginCall()
+        val audioGranted = grantResults[Manifest.permission.RECORD_AUDIO] == true ||
+          hasRecordAudioPermission()
+        if (audioGranted) {
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            grantResults[Manifest.permission.POST_NOTIFICATIONS] == false
+          ) {
+            Logger.d("POST_NOTIFICATIONS denied; continuing call without visible notification")
+          }
+          startOrAnswerCall()
         } else {
           viewModel.setFatalError("Permission audio tidak lengkap. Aplikasi akan ditutup.")
           viewModel.releaseExtention()
@@ -84,25 +99,26 @@ internal class CallActivity : ComponentActivity() {
       }
 
       LaunchedEffect(Unit) {
-        val alreadyGranted = permissions.all { permission ->
+        if (isResuming) {
+          viewModel.resumeActiveCallSession()
+          return@LaunchedEffect
+        }
+
+        val allGranted = permissions.all { permission ->
           ContextCompat.checkSelfPermission(
             this@CallActivity,
             permission
           ) == PackageManager.PERMISSION_GRANTED
         }
-        if (alreadyGranted) {
-          if (viewModel.isIncomingCall) viewModel.answerIncomingCall() else viewModel.beginCall()
+        if (allGranted) {
+          startOrAnswerCall()
         } else {
           permissionLauncher.launch(permissions)
         }
       }
 
-      when (state.callState) {
-        CallState.Connected -> {
-          callIsConnected = true
-        }
-
-        else -> Unit
+      if (state.callState == CallState.Connected || CallSessionManager.wasCallConnected) {
+        callIsConnected = true
       }
 
       LaunchedEffect(state.releaseExtensionState) {
@@ -111,6 +127,8 @@ internal class CallActivity : ComponentActivity() {
             ReleaseExtensionState.Failed
           )
         ) {
+          setResult(RESULT_OK, buildResultIntent(state.callDetailResult))
+          NeoCallService.stop(this@CallActivity)
           finish()
         }
       }
@@ -126,14 +144,12 @@ internal class CallActivity : ComponentActivity() {
         CallScreen(
           state = state,
           onEndCallClick = {
-            viewModel.endCall()
-            val data = Intent().apply {
-              putExtra(CallSdk.IS_CALL_CONNECT, callIsConnected)
-              if (state.callDetailResult.isNotBlank()) {
-                putExtra(CallSdk.CALL_DETAIL_RESULT, state.callDetailResult)
-              }
+            if (showLoading) {
+              Logger.e("can't end call when loading")
+              return@CallScreen
             }
-            setResult(RESULT_OK, data)
+            viewModel.endCall()
+            setResult(RESULT_OK, buildResultIntent(state.callDetailResult))
             viewModel.releaseExtention()
           },
           isMicMuted = state.isMicMuted,
@@ -146,6 +162,45 @@ internal class CallActivity : ComponentActivity() {
             viewModel.releaseExtention()
           }
         )
+      }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    if (isResumingLaunch(intent)) {
+      viewModel.resumeActiveCallSession()
+    }
+  }
+
+  override fun onDestroy() {
+    if (!isChangingConfigurations) {
+      CallSessionManager.isCallActivityAlive = false
+    }
+    super.onDestroy()
+  }
+
+  private fun startOrAnswerCall() {
+    if (viewModel.isIncomingCall) {
+      viewModel.answerIncomingCall()
+    } else {
+      viewModel.beginCall()
+    }
+  }
+
+  private fun hasRecordAudioPermission(): Boolean {
+    return ContextCompat.checkSelfPermission(
+      this,
+      Manifest.permission.RECORD_AUDIO,
+    ) == PackageManager.PERMISSION_GRANTED
+  }
+
+  private fun buildResultIntent(callDetailResult: String): Intent {
+    return Intent().apply {
+      putExtra(CallSdk.IS_CALL_CONNECT, callIsConnected or CallSessionManager.wasCallConnected)
+      if (callDetailResult.isNotBlank()) {
+        putExtra(CallSdk.CALL_DETAIL_RESULT, callDetailResult)
       }
     }
   }
@@ -168,11 +223,44 @@ internal class CallActivity : ComponentActivity() {
       }
     }
 
-    private fun parseRequest(intent: Intent): CallRequest {
-      val destinationNumber =
-        requireNotNull(intent.getStringExtra(IntentKeys.EXTRA_DESTINATION_NUMBER)) {
-          "Missing destination number for CallActivity."
+    fun createResumeIntent(context: Context, request: CallRequest?): Intent {
+      val intent = if (request != null) {
+        createIntent(context, request).apply {
+          putExtra(IntentKeys.EXTRA_INCOMING_CALL, CallSessionManager.isIncoming)
         }
+      } else {
+        Intent(context, CallActivity::class.java)
+      }
+      return intent.apply {
+        putExtra(IntentKeys.EXTRA_RESUME_CALL, true)
+        addFlags(
+          Intent.FLAG_ACTIVITY_NEW_TASK or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP
+        )
+      }
+    }
+
+    private fun isResumingLaunch(intent: Intent): Boolean {
+      if (intent.getBooleanExtra(IntentKeys.EXTRA_RESUME_CALL, false)) {
+        return true
+      }
+      val isIncomingLaunch = intent.getBooleanExtra(IntentKeys.EXTRA_INCOMING_CALL, false)
+      return if (isIncomingLaunch) {
+        CallSessionManager.wasCallConnected && CallSessionManager.hasOngoingCallSession()
+      } else {
+        CallSessionManager.hasOngoingCallSession()
+      }
+    }
+
+    private fun parseRequest(intent: Intent): CallRequest {
+      val destinationNumber = intent.getStringExtra(IntentKeys.EXTRA_DESTINATION_NUMBER)
+      if (destinationNumber == null) {
+        val activeRequest = CallSessionManager.activeCallRequest.value
+        if (activeRequest != null) return activeRequest
+        throw IllegalArgumentException("Missing destination number for CallActivity.")
+      }
+
       val destinationName = intent.getStringExtra(IntentKeys.EXTRA_DESTINATION_NAME)
       val contactImage = intent.getStringExtra(IntentKeys.EXTRA_CONTACT_IMAGE)
       val redactedPhone = intent.getBooleanExtra(IntentKeys.EXTRA_REDACTED_PHONE, false)
@@ -201,10 +289,16 @@ internal class CallActivity : ComponentActivity() {
     }
 
     private fun requiredPermissions(): Array<String> {
-      // Linphone voice call only needs microphone access for the outgoing audio stream.
-      return arrayOf(
-        Manifest.permission.RECORD_AUDIO,
-      )
+      return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        arrayOf(
+          Manifest.permission.RECORD_AUDIO,
+          Manifest.permission.POST_NOTIFICATIONS,
+        )
+      } else {
+        arrayOf(
+          Manifest.permission.RECORD_AUDIO,
+        )
+      }
     }
   }
 }
@@ -236,33 +330,6 @@ private fun Loading(message: String, onDismissRequest: () -> Unit) {
         Text(message, Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
       }
     }
-  }
-}
-
-
-@Preview
-@Composable
-private fun Prev() {
-  MaterialTheme {
-    CallScreen(
-      isMicMuted = false,
-      speakerOutput = SpeakerOut.LoadSpeaker,
-      state = CallUiState(
-        destinationNumber = "08123123",
-        destinationName = "Ira Adi",
-        contactImage = "cumi",
-        metadata = mapOf(),
-        callState = CallState.Connected,
-        callStateMessage = "call end",
-        fatalError = "",
-        timeCall = "12:12"
-      ),
-      onMuteClick = {},
-      onSpeakerOutputSelected = {},
-      onNumpadClick = {},
-      onEndCallClick = {},
-      onError = {}
-    )
   }
 }
 

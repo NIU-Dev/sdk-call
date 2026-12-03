@@ -329,7 +329,6 @@ object CallSdk {
     Manifest.permission.POST_NOTIFICATIONS,
     Manifest.permission.READ_PHONE_STATE,
     Manifest.permission.FOREGROUND_SERVICE_MICROPHONE,
-    Manifest.permission.FOREGROUND_SERVICE_PHONE_CALL
   )
 
   fun checkAndRequestPermissions(activity: Activity): Boolean {
