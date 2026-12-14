@@ -52,6 +52,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,6 +66,7 @@ import com.neo.lib_call.model.CallState
 import com.neo.lib_call.model.RegisterState
 import com.neo.lib_call.model.SpeakerOut
 import com.neo.lib_call.util.Colors
+import com.neo.lib_call.util.toRedacted
 
 /**
  * Created by Kharozim
@@ -175,8 +177,10 @@ internal fun CallScreen(
             color = Color.DarkGray
           )
           Spacer(modifier = Modifier.height(8.dp))
+          val destination = if (state.redactedPhone) state.destinationNumber.toRedacted() else state.destinationNumber
+
           Text(
-            text = state.destinationNumber.ifEmpty { "Unknown Number" },
+            text = destination.ifEmpty { "Unknown Number" },
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             color = Color.Gray,
@@ -203,7 +207,8 @@ internal fun CallScreen(
             Text(
               text = state.callStateMessage,
               color = Color(0xFFFF5722),
-              style = MaterialTheme.typography.bodyMedium
+              style = MaterialTheme.typography.bodyMedium.copy(textAlign = TextAlign.Center),
+              modifier = Modifier.padding(horizontal = 24.dp)
             )
           }
         }

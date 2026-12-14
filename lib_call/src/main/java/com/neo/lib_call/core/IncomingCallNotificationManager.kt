@@ -79,7 +79,13 @@ internal class IncomingCallActionReceiver : BroadcastReceiver() {
         val caller = intent.getStringExtra("com.neo.lib_call.extra.CALLER").orEmpty()
         val callIntent = CallActivity.createIncomingIntent(
           context,
-          CallRequest(caller, caller, null, emptyMap()),
+          CallRequest(
+            destinationNumber = caller,
+            destinationName = caller,
+            contactImage = null,
+            redactedPhone = false,
+            metadata = emptyMap()
+          ),
         ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP) }
         context.startActivity(callIntent)
       }

@@ -2,6 +2,7 @@ package com.neo.lib_call.core
 
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
+import com.neo.lib_call.util.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -207,8 +208,14 @@ internal object ApiClient {
       throw IllegalStateException("BASE_URL cannot be empty.")
     }
 
-    val logging = HttpLoggingInterceptor().apply {
-      setLevel(HttpLoggingInterceptor.Level.BODY)
+    val logging = HttpLoggingInterceptor()
+    val dynamicLoggingInterceptor = okhttp3.Interceptor { chain ->
+      logging.level = if (Logger.isLoggerActive) {
+        HttpLoggingInterceptor.Level.BODY
+      } else {
+        HttpLoggingInterceptor.Level.NONE
+      }
+      logging.intercept(chain)
     }
 
     val authInterceptor = okhttp3.Interceptor { chain ->
@@ -219,7 +226,7 @@ internal object ApiClient {
 
     val client = OkHttpClient.Builder()
       .addInterceptor(authInterceptor)
-      .addInterceptor(logging)
+      .addInterceptor(dynamicLoggingInterceptor)
       .build()
 
     Retrofit.Builder()
